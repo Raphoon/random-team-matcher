@@ -1,0 +1,219 @@
+import { useState, useEffect, useRef, useMemo } from 'react'
+
+const FAST_TICK   = 48    // ms per name change during fast spin
+const FAST_DUR    = 380   // ms of fast spinning
+const SLOW_STEPS  = 4     // number of slow name changes
+const SLOW_BASE   = 100   // ms for first slow step (increases)
+const LOCK_PAUSE  = 300   // ms after name locks before flying
+const FLY_DUR     = 520   // ms for fly animation
+const AFTER_PLACE = 80    // ms gap before next person
+
+function shuffle(arr) {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+function FlyingLabel({ name, startX, startY, endX, endY }) {
+  const [active, setActive] = useState(false)
+  useEffect(() => {
+    const id = requestAnimationFrame(() => requestAnimationFrame(() => setActive(true)))
+    return () => cancelAnimationFrame(id)
+  }, [])
+  return (
+    <div
+      className="flying-label"
+      style={{
+        left: active ? endX : startX,
+        top: active ? endY : startY,
+        transition: `left ${FLY_DUR}ms cubic-bezier(0.4,0,0.2,1), top ${FLY_DUR}ms cubic-bezier(0.4,0,0.2,1)`,
+      }}
+    >
+      {name}
+    </div>
+  )
+}
+
+export default function AnimationScreen({ groups, groupNames, onComplete }) {
+  const allNames = useMemo(() => groups.flat(), [groups])
+
+  // Shuffle the order names are revealed (group assignments stay fixed)
+  const assignments = useMemo(() =>
+    shuffle(groups.flatMap((group, gi) => group.map(name => ({ name, groupIndex: gi })))),
+    []
+  )
+
+  const [showIntro, setShowIntro]       = useState(true)
+  const [placedGroups, setPlacedGroups] = useState(() => groups.map(() => []))
+  const [reelName, setReelName]         = useState(allNames[0] ?? '')
+  const [reelState, setReelState]       = useState('idle') // idle|fast|slow|locked
+  const [flyState, setFlyState]         = useState(null)
+  const [targetIdx, setTargetIdx]       = useState(null)
+  const [progress, setProgress]         = useState(0)
+
+  const reelRef       = useRef(null)
+  const cardRefs      = useRef(groups.map(() => null))
+  const cancelledRef  = useRef(false)
+  const timerIds      = useRef([])
+
+  const sleep = (ms) => new Promise((res, rej) => {
+    if (cancelledRef.current) { rej(new Error('cancelled')); return }
+    const id = setTimeout(() => {
+      cancelledRef.current ? rej(new Error('cancelled')) : res()
+    }, ms)
+    timerIds.current.push(id)
+  })
+
+  const flyTo = (target) => new Promise((res) => {
+    const reel  = reelRef.current
+    const card  = cardRefs.current[target.groupIndex]
+    if (!reel || !card) { res(); return }
+
+    const rr = reel.getBoundingClientRect()
+    const cr = card.getBoundingClientRect()
+
+    setTargetIdx(target.groupIndex)
+    setFlyState({
+      name: target.name,
+      startX: rr.left + rr.width  / 2,
+      startY: rr.top  + rr.height / 2,
+      endX:   cr.left + cr.width  / 2,
+      endY:   cr.top  + cr.height / 2,
+    })
+
+    setTimeout(() => {
+      setFlyState(null)
+      setTargetIdx(null)
+      res()
+    }, FLY_DUR + 60)
+  })
+
+  useEffect(() => {
+    // StrictMode runs effects twice in dev — reset so the second run isn't cancelled
+    cancelledRef.current = false
+    timerIds.current = []
+    let fastInterval = null
+
+    const run = async () => {
+      try {
+        await sleep(1100)
+        setShowIntro(false)
+        await sleep(400)
+
+        for (let i = 0; i < assignments.length; i++) {
+          const target = assignments[i]
+
+          // Fast spin
+          setReelState('fast')
+          fastInterval = setInterval(() => {
+            setReelName(allNames[Math.floor(Math.random() * allNames.length)])
+          }, FAST_TICK)
+
+          await sleep(FAST_DUR)
+          clearInterval(fastInterval)
+          fastInterval = null
+
+          // Slow down
+          setReelState('slow')
+          for (let s = 0; s < SLOW_STEPS; s++) {
+            setReelName(allNames[Math.floor(Math.random() * allNames.length)])
+            await sleep(SLOW_BASE + s * 45)
+          }
+
+          // Lock on target name
+          setReelName(target.name)
+          setReelState('locked')
+          await sleep(LOCK_PAUSE)
+
+          // Fly to group card
+          await flyTo(target)
+
+          // Place in card
+          setPlacedGroups(prev => {
+            const next = prev.map(g => [...g])
+            next[target.groupIndex] = [...next[target.groupIndex], target.name]
+            return next
+          })
+          setReelState('idle')
+          setProgress(i + 1)
+
+          await sleep(AFTER_PLACE)
+        }
+
+        await sleep(700)
+        if (!cancelledRef.current) onComplete()
+      } catch (e) {
+        if (e.message !== 'cancelled') throw e
+      }
+    }
+
+    run()
+
+    return () => {
+      cancelledRef.current = true
+      if (fastInterval) clearInterval(fastInterval)
+      timerIds.current.forEach(clearTimeout)
+    }
+  }, [])
+
+  const handleSkip = () => {
+    cancelledRef.current = true
+    timerIds.current.forEach(clearTimeout)
+    onComplete()
+  }
+
+  const total = assignments.length
+
+  return (
+    <div className="anim-screen">
+      <div className="anim-bg" />
+
+      {showIntro ? (
+        <span className="intro-text">조 편성 시작!</span>
+      ) : (
+        <>
+          <div className="anim-progress">{progress} / {total}</div>
+
+          <div className="anim-groups">
+            {groups.map((_, gi) => (
+              <div
+                key={gi}
+                className={`anim-card${targetIdx === gi ? ' target' : ''}`}
+                ref={el => { cardRefs.current[gi] = el }}
+              >
+                <div className="anim-card-title">{groupNames[gi]}</div>
+                <div className="anim-card-count">{placedGroups[gi].length}명</div>
+                <div className="anim-card-members">
+                  {placedGroups[gi].map((name, j) => (
+                    <span
+                      key={j}
+                      className={`anim-member${j === placedGroups[gi].length - 1 ? ' landed' : ''}`}
+                    >
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="anim-reel-wrap">
+            <div className="anim-reel-label">지금 뽑는 중</div>
+            <div ref={reelRef} className={`anim-reel reel-${reelState}`}>
+              <span className="reel-name">
+                {reelState === 'idle' ? '· · ·' : reelName}
+              </span>
+            </div>
+          </div>
+        </>
+      )}
+
+      {flyState && <FlyingLabel {...flyState} />}
+
+      <button className="skip-btn" onClick={handleSkip}>건너뛰기 →</button>
+    </div>
+  )
+}
