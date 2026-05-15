@@ -37,8 +37,8 @@ export default function SetupScreen({ onStart }) {
 
   const distributionText = computedGroupCount > 0 && participants.length > 0
     ? remainder > 0
-      ? `${computedGroupCount}조 × ${baseSize}명, 마지막 조 ${baseSize + remainder}명`
-      : `${computedGroupCount}조 × ${baseSize}명`
+      ? `${remainder}개 조 ${baseSize + 1}명 · ${computedGroupCount - remainder}개 조 ${baseSize}명`
+      : `${computedGroupCount}개 조 × ${baseSize}명`
     : null
 
   const isValid =
@@ -75,8 +75,7 @@ export default function SetupScreen({ onStart }) {
   return (
     <div className="setup-screen">
       <header className="setup-header">
-        <h1>자동 조 매칭</h1>
-        <p>참가자를 입력하고 공정하게 무작위 조를 편성해보세요</p>
+        <h1>🍻 <span>회식 조 짜기</span></h1>
       </header>
 
       <section className="section">
@@ -86,7 +85,7 @@ export default function SetupScreen({ onStart }) {
         </div>
         <textarea
           className="name-input"
-          placeholder={'이름을 한 줄에 하나씩 또는 쉼표로 구분해서 입력하세요.\n\n예) 김민준\n     이서연\n     박지호'}
+          placeholder="줄 바꿈 또는 쉼표로 구분해서 입력하세요."
           value={text}
           onChange={e => { setText(e.target.value); setError('') }}
           rows={8}

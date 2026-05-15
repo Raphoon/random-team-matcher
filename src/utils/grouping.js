@@ -15,7 +15,7 @@ export function assignGroups(participants, groupCount) {
   const groups = []
   let idx = 0
   for (let i = 0; i < groupCount; i++) {
-    const size = baseSize + (i === groupCount - 1 ? remainder : 0)
+    const size = baseSize + (i < remainder ? 1 : 0)
     groups.push(shuffled.slice(idx, idx + size))
     idx += size
   }

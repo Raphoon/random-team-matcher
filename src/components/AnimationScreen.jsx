@@ -1,12 +1,26 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 
-const FAST_TICK   = 48    // ms per name change during fast spin
-const FAST_DUR    = 380   // ms of fast spinning
-const SLOW_STEPS  = 4     // number of slow name changes
-const SLOW_BASE   = 100   // ms for first slow step (increases)
+const FAST_TICK   = 65    // ms per name change during fast spin
+const SLOW_STEPS  = 9     // number of slow name changes
+const SLOW_BASE   = 80    // ms for first slow step (increases)
 const LOCK_PAUSE  = 300   // ms after name locks before flying
 const FLY_DUR     = 520   // ms for fly animation
 const AFTER_PLACE = 80    // ms gap before next person
+
+function balancedOrder(arr) {
+  const buckets = new Map()
+  arr.forEach(item => {
+    if (!buckets.has(item.groupIndex)) buckets.set(item.groupIndex, [])
+    buckets.get(item.groupIndex).push(item)
+  })
+  const keys = [...buckets.keys()]
+  const result = []
+  while (keys.some(k => buckets.get(k).length > 0)) {
+    const round = shuffle(keys.filter(k => buckets.get(k).length > 0))
+    for (const k of round) result.push(buckets.get(k).shift())
+  }
+  return result
+}
 
 function shuffle(arr) {
   const a = [...arr]
@@ -41,10 +55,10 @@ export default function AnimationScreen({ groups, groupNames, onComplete }) {
   const allNames = useMemo(() => groups.flat(), [groups])
 
   // Shuffle the order names are revealed (group assignments stay fixed)
-  const assignments = useMemo(() =>
-    shuffle(groups.flatMap((group, gi) => group.map(name => ({ name, groupIndex: gi })))),
-    []
-  )
+  const assignments = useMemo(() => {
+    const shuffled = shuffle(groups.flatMap((group, gi) => group.map(name => ({ name, groupIndex: gi }))))
+    return balancedOrder(shuffled)
+  }, [])
 
   const [showIntro, setShowIntro]       = useState(true)
   const [placedGroups, setPlacedGroups] = useState(() => groups.map(() => []))
@@ -106,13 +120,14 @@ export default function AnimationScreen({ groups, groupNames, onComplete }) {
         for (let i = 0; i < assignments.length; i++) {
           const target = assignments[i]
 
-          // Fast spin
+          // Fast spin — short burst before deceleration
+          const fastDur = 200 + Math.floor(Math.random() * 250) // 200~450ms
           setReelState('fast')
           fastInterval = setInterval(() => {
             setReelName(allNames[Math.floor(Math.random() * allNames.length)])
           }, FAST_TICK)
 
-          await sleep(FAST_DUR)
+          await sleep(fastDur)
           clearInterval(fastInterval)
           fastInterval = null
 
@@ -120,7 +135,7 @@ export default function AnimationScreen({ groups, groupNames, onComplete }) {
           setReelState('slow')
           for (let s = 0; s < SLOW_STEPS; s++) {
             setReelName(allNames[Math.floor(Math.random() * allNames.length)])
-            await sleep(SLOW_BASE + s * 45)
+            await sleep(SLOW_BASE + s * 38)
           }
 
           // Lock on target name
