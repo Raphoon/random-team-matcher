@@ -63,6 +63,7 @@ export default function AnimationScreen({ groups, groupNames, onComplete }) {
   const [showIntro, setShowIntro]       = useState(true)
   const [placedGroups, setPlacedGroups] = useState(() => groups.map(() => []))
   const [reelName, setReelName]         = useState(allNames[0] ?? '')
+  const [reelGroup, setReelGroup]       = useState(groupNames[0] ?? '')
   const [reelState, setReelState]       = useState('idle') // idle|fast|slow|locked
   const [flyState, setFlyState]         = useState(null)
   const [targetIdx, setTargetIdx]       = useState(null)
@@ -125,21 +126,26 @@ export default function AnimationScreen({ groups, groupNames, onComplete }) {
           setReelState('fast')
           fastInterval = setInterval(() => {
             setReelName(allNames[Math.floor(Math.random() * allNames.length)])
+            setReelGroup(groupNames[Math.floor(Math.random() * groupNames.length)])
           }, FAST_TICK)
 
           await sleep(fastDur)
           clearInterval(fastInterval)
           fastInterval = null
 
-          // Slow down
+          // Slow down — last step lands on the actual target
           setReelState('slow')
           for (let s = 0; s < SLOW_STEPS; s++) {
-            setReelName(allNames[Math.floor(Math.random() * allNames.length)])
+            if (s === SLOW_STEPS - 1) {
+              setReelName(target.name)
+              setReelGroup(groupNames[target.groupIndex])
+            } else {
+              setReelName(allNames[Math.floor(Math.random() * allNames.length)])
+              setReelGroup(groupNames[Math.floor(Math.random() * groupNames.length)])
+            }
             await sleep(SLOW_BASE + s * 38)
           }
 
-          // Lock on target name
-          setReelName(target.name)
           setReelState('locked')
           await sleep(LOCK_PAUSE)
 
@@ -217,10 +223,20 @@ export default function AnimationScreen({ groups, groupNames, onComplete }) {
 
           <div className="anim-reel-wrap">
             <div className="anim-reel-label">지금 뽑는 중</div>
-            <div ref={reelRef} className={`anim-reel reel-${reelState}`}>
-              <span className="reel-name">
-                {reelState === 'idle' ? '· · ·' : reelName}
-              </span>
+            <div className="anim-reels-row">
+              <div ref={reelRef} className={`anim-reel reel-${reelState}`}>
+                <span className="reel-sublabel">닉네임</span>
+                <span className="reel-name">
+                  {reelState === 'idle' ? '· · ·' : reelName}
+                </span>
+              </div>
+              <div className="reel-connector">→</div>
+              <div className={`anim-reel anim-reel-group reel-${reelState}`}>
+                <span className="reel-sublabel">배정 조</span>
+                <span className="reel-name">
+                  {reelState === 'idle' ? '· · ·' : reelGroup}
+                </span>
+              </div>
             </div>
           </div>
         </>
