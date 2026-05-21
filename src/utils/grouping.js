@@ -8,15 +8,14 @@ function fisherYates(arr) {
 }
 
 export function assignGroups(participants, groupCount) {
-  const shuffled = fisherYates(participants)
-  const baseSize = Math.floor(shuffled.length / groupCount)
-  const remainder = shuffled.length % groupCount
+  const baseSize = Math.floor(participants.length / groupCount)
+  const remainder = participants.length % groupCount
 
   const groups = []
   let idx = 0
   for (let i = 0; i < groupCount; i++) {
     const size = baseSize + (i < remainder ? 1 : 0)
-    groups.push(shuffled.slice(idx, idx + size))
+    groups.push(participants.slice(idx, idx + size))
     idx += size
   }
   return groups

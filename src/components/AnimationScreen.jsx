@@ -51,6 +51,15 @@ function FlyingLabel({ name, startX, startY, endX, endY }) {
   )
 }
 
+const INTRO_MESSAGES = [
+  '지금부터 조 짜기를 시작합니다!',
+  '싫어하는 사람과 같은 조가 돼도\n표정 관리 부탁드리고',
+  '이 기회에 더 친해지세요!!',
+  '준비되셨나요?',
+  '회식 조짜기, 시작!',
+]
+const INTRO_DELAYS = [1850, 2100, 1800, 1850, 1700]
+
 export default function AnimationScreen({ groups, groupNames, onComplete }) {
   const allNames = useMemo(() => groups.flat(), [groups])
 
@@ -60,7 +69,7 @@ export default function AnimationScreen({ groups, groupNames, onComplete }) {
     return balancedOrder(shuffled)
   }, [])
 
-  const [showIntro, setShowIntro]       = useState(true)
+  const [introStep, setIntroStep]        = useState(0) // 0-4 = message index, -1 = main
   const [placedGroups, setPlacedGroups] = useState(() => groups.map(() => []))
   const [reelName, setReelName]         = useState(allNames[0] ?? '')
   const [reelGroup, setReelGroup]       = useState(groupNames[0] ?? '')
@@ -114,8 +123,11 @@ export default function AnimationScreen({ groups, groupNames, onComplete }) {
 
     const run = async () => {
       try {
-        await sleep(1100)
-        setShowIntro(false)
+        for (let i = 0; i < INTRO_MESSAGES.length; i++) {
+          setIntroStep(i)
+          await sleep(INTRO_DELAYS[i])
+        }
+        setIntroStep(-1)
         await sleep(400)
 
         for (let i = 0; i < assignments.length; i++) {
@@ -192,8 +204,13 @@ export default function AnimationScreen({ groups, groupNames, onComplete }) {
     <div className="anim-screen">
       <div className="anim-bg" />
 
-      {showIntro ? (
-        <span className="intro-text">조 편성 시작!</span>
+      {introStep >= 0 ? (
+        <span
+          key={introStep}
+          className={introStep === INTRO_MESSAGES.length - 1 ? 'intro-text' : 'intro-msg'}
+        >
+          {INTRO_MESSAGES[introStep]}
+        </span>
       ) : (
         <>
           <div className="anim-progress">{progress} / {total}</div>

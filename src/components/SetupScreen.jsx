@@ -1,6 +1,15 @@
 import { useState, useRef } from 'react'
 import { parseFile } from '../utils/fileParser'
 
+function fisherYates(arr) {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
 export default function SetupScreen({ onStart }) {
   const [text, setText] = useState('')
   const [groupMode, setGroupMode] = useState('count')
@@ -63,6 +72,13 @@ export default function SetupScreen({ onStart }) {
     }
   }
 
+  const handleShuffle = () => {
+    if (participants.length < 2) return
+    const sep = text.includes('\n') ? '\n' : ', '
+    setText(fisherYates(participants).join(sep))
+    setError('')
+  }
+
   const handleStart = () => {
     setError('')
     if (participants.length < 2) return setError('참가자를 2명 이상 입력해주세요.')
@@ -81,7 +97,16 @@ export default function SetupScreen({ onStart }) {
       <section className="section">
         <div className="section-header">
           <h2>참가자 명단</h2>
-          <span className="count-badge">{participants.length}명</span>
+          <div className="section-header-right">
+            <span className="count-badge">{participants.length}명</span>
+            <button
+              className="btn btn-secondary btn-shuffle"
+              onClick={handleShuffle}
+              disabled={participants.length < 2}
+            >
+              🔀 순서 섞기
+            </button>
+          </div>
         </div>
         <textarea
           className="name-input"
